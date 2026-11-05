@@ -237,9 +237,8 @@ public struct MTMathListBuilder {
             } else if char == "}" {
                 // \ means a command
                 assert(!oneCharOnly, "This should have been handled before")
-                assert(stop == nil, "This should have been handled before")
-                // We encountered a closing brace when there is no stop set, that means there was no
-                // corresponding opening brace.
+                // We encountered a closing brace that is not our stop character (there is none,
+                // or it is the ] of a \sqrt degree), so there was no corresponding opening brace.
                 self.setError(.mismatchBraces, message:"Mismatched braces.")
                 return nil
             } else if char == "\\" {
@@ -946,7 +945,12 @@ public struct MTMathListBuilder {
             currentCol+=1
             if currentEnv!.numRows > currentRow {
                 currentRow = currentEnv!.numRows
-                rows.append([MTMathList]())
+                // A row break read below this cell's own level (in a group, a script or an
+                // argument that ended at it) counts as well, so one cell can end more than one
+                // row. Make every row up to the new one, or the next cell indexes past the end.
+                while rows.count <= currentRow {
+                    rows.append([MTMathList]())
+                }
                 currentCol = 0
             }
         }

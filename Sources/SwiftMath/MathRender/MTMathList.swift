@@ -555,6 +555,11 @@ public class MTOverLine: MTMathAtom {
     
     override public var finalized: MTMathAtom {
         let newOverline = MTOverLine(self)
+        // Finalize the scripts too, as every other atom does (oz935/nice#2586): an
+        // overline's sub- and superscripts were laid out unfinalized, so a fraction in
+        // one had no index range and a debug build stopped at its assertion.
+        newOverline.superScript = newOverline.superScript?.finalized
+        newOverline.subScript = newOverline.subScript?.finalized
         newOverline.innerList = newOverline.innerList?.finalized
         return newOverline
     }

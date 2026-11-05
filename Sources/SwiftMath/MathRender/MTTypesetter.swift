@@ -527,10 +527,21 @@ public class MTTypesetter {
                     let display = MTTypesetter.createLineForMathList(colorAtom.innerList, font: font, style: style)
                     display!.localTextColor = MTColor(fromHexString: colorAtom.colorString)
 
-                    if prevNode != nil {
-                        let subDisplay: MTDisplay = display!.subDisplays[0]
-                        let subDisplayAtom = (subDisplay as? MTCTLineDisplay)!.atoms[0]
-                        let interElementSpace = self.getInterElementSpace(prevNode!.type, right:subDisplayAtom.type)
+                    // The space before the group is read off its first atom, which only a
+                    // group opening with a text run has. One opening with a fraction, radical
+                    // or table, or an empty one, gets no space here instead of a failed cast
+                    // or an index past the end, both traps in -O (oz935/nice#2586).
+                    if prevNode != nil,
+                       let firstLine = display!.subDisplays.first as? MTCTLineDisplay,
+                       let subDisplayAtom = firstLine.atoms.first {
+                        // A run of digits is fused while its parts are still numbers, and the
+                        // parts keep that type; preprocessing typesets them as ordinary, so read
+                        // them so here (`x = \textcolor{red}{12}` indexed the table at Int.max).
+                        var firstType = subDisplayAtom.type
+                        if firstType == .number || firstType == .variable || firstType == .unaryOperator {
+                            firstType = .ordinary
+                        }
+                        let interElementSpace = self.getInterElementSpace(prevNode!.type, right:firstType)
                         if currentLine.length > 0 {
                             if interElementSpace > 0 {
                                 // add a kerning of that space to the previous character
@@ -810,10 +821,19 @@ public class MTTypesetter {
     func getInterElementSpace(_ left: MTMathAtomType, right:MTMathAtomType) -> CGFloat {
         let leftIndex = getInterElementSpaceArrayIndexForType(left, row: true)
         let rightIndex = getInterElementSpaceArrayIndexForType(right, row: false)
-        let spaceArray = getInterElementSpaces()[Int(leftIndex)]
-        let spaceTypeObj = spaceArray[Int(rightIndex)]
+        // A type the table has no row or column for comes back as Int.max, which a
+        // release build indexed (a trap, oz935/nice#2586): give it no space instead.
+        let spaces = getInterElementSpaces()
+        guard spaces.indices.contains(leftIndex), spaces[leftIndex].indices.contains(rightIndex) else { return 0 }
+        let spaceArray = spaces[leftIndex]
+        let spaceTypeObj = spaceArray[rightIndex]
         let spaceType = spaceTypeObj
-        assert(spaceType != .invalid, "Invalid space between \(left) and \(right)")
+        // An invalid pair is reachable from well-formed input: finalize turns a binary
+        // operator before a relation or punctuation into an ordinary atom, but it does not
+        // see past a space (`x+\,,`) or into a coloured group (`x+\textcolor{red}{=}`). A
+        // release build already gave such a pair no space (getSpacingInMu is -1); a debug
+        // build gives it none too instead of stopping at an assertion (oz935/nice#2586).
+        guard spaceType != .invalid else { return 0 }
         
         let spaceMultipler = self.getSpacingInMu(spaceType)
         if spaceMultipler > 0 {

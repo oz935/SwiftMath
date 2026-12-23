@@ -299,9 +299,10 @@ public struct MTMathListBuilder {
                         return nil
                     }
                 }
-            } else if char == "~" || (spacesAllowed && char == " ") {
+            } else if char == "~" || (spacesAllowed && !oneCharOnly && char == " ") {
                 // ~ is a space no line breaks at, and if spaces are allowed then spaces do not
-                // need escaping with a \ before being used.
+                // need escaping with a \ before being used. A space before an argument is
+                // never the argument: \text{$\frac 1 2$}
                 atom = MTMathAtomFactory.atom(forLatexSymbol: " ")
             } else {
                 atom = MTMathAtomFactory.atom(forCharacter: char)
@@ -950,7 +951,7 @@ public struct MTMathListBuilder {
     /// it returns nil and reads nothing.
     mutating func readArgument(_ open: Character, _ close: Character, where accepts: (String) -> Bool) -> String? {
         let start = currentCharIndex
-        self.skipSpaces()
+        self.skipBlanks()
         if self.nextCharacterIs(open) {
             _ = self.getNextCharacter()
             var argument = ""

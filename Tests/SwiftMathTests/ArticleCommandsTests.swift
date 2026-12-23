@@ -187,6 +187,27 @@ final class ArticleCommandsTests: XCTestCase {
         }
     }
 
+    func testASpaceInTextIsNotAnArgument() throws {
+        for command in ["text", "textrm", "textbf", "textit", "textsf", "texttt", "mbox"] {
+            let text = command == "mbox" ? "\\mbox{\\frac 1 2}" : "\\\(command){a $\\frac 1 2$}"
+            let fraction = try XCTUnwrap(try parse(text).atoms.last as? MTFraction, command)
+            XCTAssertEqual(fraction.numerator.map(nuclei), "1", command)
+            XCTAssertEqual(fraction.denominator.map(nuclei), "2", command)
+        }
+        let power = try parse("\\textrm{area x^ 2}")
+        XCTAssertEqual(nuclei(power), "area x")
+        XCTAssertEqual(power.atoms.last?.superScript.map(nuclei), "2")
+        let root = try XCTUnwrap(try parse("\\textit{root \\sqrt 2}").atoms.last as? MTRadical)
+        XCTAssertEqual(root.radicand.map(nuclei), "2")
+        let hat = try XCTUnwrap(try parse("\\textbf{vector \\hat n}").atoms.last as? MTAccent)
+        XCTAssertEqual(hat.innerList.map(nuclei), "n")
+    }
+
+    func testARowKeepsALetterBeforeABracket() throws {
+        let table = try XCTUnwrap(try parse("\\begin{matrix}a\\\\\u{0444}[2pt]b\\end{matrix}").atoms.first as? MTMathTable)
+        XCTAssertEqual(nuclei(table.cells[1][0]), "\u{0444}[2pt]b")
+    }
+
     func testABoxHoldsItsWordsOrIsRefused() throws {
         XCTAssertEqual(nuclei(try parse("\\mbox{it's so}")), "it's so")
         for tex in ["\\mbox{if $x$}", "\\hbox to 5pt{a}", "\\mbox{5\u{20AC}}"] {

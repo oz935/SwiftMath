@@ -53,6 +53,31 @@ final class ArticleCommandsTests: XCTestCase {
         assertRefused("\\begin{array}{c} a \\\\ \\hline b \\end{array}")
     }
 
+    func testABracketThatOpensTheFirstCellIsContent() throws {
+        // amsmath reads a position only right after the name.
+        let spaced = try XCTUnwrap(try parse("\\begin{aligned} [b] &= [a] \\end{aligned}").atoms.first as? MTMathTable)
+        XCTAssertEqual(nuclei(spaced.cells[0][0]), "[b]")
+        let line = try XCTUnwrap(try parse("\\begin{gathered}\n[t] = T \\end{gathered}").atoms.first as? MTMathTable)
+        XCTAssertEqual(nuclei(line.cells[0][0]), "[t]=T")
+        let position = try XCTUnwrap(try parse("\\begin{aligned}[t] a &= b \\end{aligned}").atoms.first as? MTMathTable)
+        XCTAssertEqual(nuclei(position.cells[0][0]), "a")
+    }
+
+    func testGatherCasesAndSplitTakeTheirColumns() throws {
+        for (env, body, columns) in [
+            ("gather*", "a \\\\ b", 1), ("gathered", "a \\\\ b", 1), ("cases", "a \\\\ b", 1),
+            ("cases", "a & b \\\\ c & d", 2), ("split", "a \\\\ b", 1), ("split", "a &= b \\\\ &= c", 2),
+        ] {
+            let list = try parse("\\begin{\(env)} \(body) \\end{\(env)}")
+            let table = (list.atoms.first as? MTInner)?.innerList?.atoms.compactMap { $0 as? MTMathTable }.first
+                ?? list.atoms.first as? MTMathTable
+            XCTAssertEqual(table?.numRows, 2, env)
+            XCTAssertEqual(table?.numColumns, columns, env)
+        }
+        assertRefused("\\begin{split} a & b & c \\end{split}")
+        assertRefused("\\begin{cases} a & b & c \\end{cases}")
+    }
+
     func testSmallmatrixIsInScriptStyle() throws {
         let table = try XCTUnwrap(try parse("\\begin{smallmatrix} a & b \\\\ c & d \\end{smallmatrix}").atoms.first as? MTMathTable)
         XCTAssertEqual((table.cells[1][1].atoms.first as? MTMathStyle)?.style, .script)
@@ -86,6 +111,7 @@ final class ArticleCommandsTests: XCTestCase {
         }
         XCTAssertNil((try parse("\\frac{1}{2}").atoms.first as? MTFraction)?.style)
         assertRefused("\\cfrac[l]{1}{2}")
+        assertRefused("\\cfrac [l]{1}{2}")
     }
 
     func testBigDelimitersAreSpacedByTheirEnding() throws {
@@ -117,7 +143,7 @@ final class ArticleCommandsTests: XCTestCase {
         XCTAssertTrue(starred.limits)
         XCTAssertEqual(nuclei(starred.subScript), "x")
         // What an operator's name cannot hold is refused, never dropped.
-        for name in ["", "x^2", "\\frac{a}{b}", "\\mathbf{E}"] {
+        for name in ["", "x^2", "\\frac{a}{b}", "\\mathbf{E}", "\u{0394}x", "rank\u{79E9}", "a$b"] {
             assertRefused("\\operatorname{\(name)}")
         }
     }
@@ -150,6 +176,58 @@ final class ArticleCommandsTests: XCTestCase {
         XCTAssertEqual(nuclei(try parse("\\mathrm{a b}")), "ab")
     }
 
+    func testAFontCommandKeepsALetterOutsideASCII() throws {
+        for command in ["mathbf", "mathrm", "text"] {
+            for gap in [" ", "\n"] {
+                let list = try parse("\\\(command)\(gap)\u{0444}x")
+                XCTAssertEqual(nuclei(list), "\u{0444}x", command)
+                XCTAssertNotEqual(list.atoms[0].fontStyle, .defaultStyle, command)
+                XCTAssertEqual(list.atoms[1].fontStyle, .defaultStyle, command)
+            }
+        }
+    }
+
+    func testABoxHoldsItsWordsOrIsRefused() throws {
+        XCTAssertEqual(nuclei(try parse("\\mbox{it's so}")), "it's so")
+        for tex in ["\\mbox{if $x$}", "\\hbox to 5pt{a}", "\\mbox{5\u{20AC}}"] {
+            assertRefused(tex)
+        }
+    }
+
+    func testCommandsThatDrawNothingLeaveTheRest() throws {
+        for command in ["\\nonumber ", "\\notag ", "\\vphantom{\\frac{a}{b}}"] {
+            XCTAssertEqual(nuclei(try parse("x\(command)y")), "xy", command)
+        }
+    }
+
+    func testEachSymbolIsItsOwnCharacter() throws {
+        let symbols: [String: String] = [
+            "triangleq": "\u{225C}", "leqslant": "\u{2A7D}", "geqslant": "\u{2A7E}", "lesssim": "\u{2272}",
+            "gtrsim": "\u{2273}", "preceq": "\u{2AAF}", "succeq": "\u{2AB0}", "subsetneq": "\u{228A}",
+            "supsetneq": "\u{228B}", "nsubseteq": "\u{2288}", "nsupseteq": "\u{2289}", "nmid": "\u{2224}",
+            "nparallel": "\u{2226}", "vdash": "\u{22A2}", "dashv": "\u{22A3}", "vDash": "\u{22A8}",
+            "Vdash": "\u{22A9}", "trianglelefteq": "\u{22B4}", "coloneqq": "\u{2254}", "therefore": "\u{2234}",
+            "because": "\u{2235}", "hookrightarrow": "\u{21AA}", "hookleftarrow": "\u{21A9}",
+            "rightharpoonup": "\u{21C0}", "rightharpoondown": "\u{21C1}", "leftharpoonup": "\u{21BC}",
+            "leftharpoondown": "\u{21BD}", "rightleftharpoons": "\u{21CC}", "longmapsto": "\u{27FC}",
+            "twoheadrightarrow": "\u{21A0}", "lvert": "|", "rvert": "|", "lVert": "\u{2016}", "rVert": "\u{2016}",
+            "Box": "\u{25A1}", "varnothing": "\u{2205}", "smallsetminus": "\u{2216}", "dotsc": "\u{2026}",
+            "dotso": "\u{2026}", "dotsb": "\u{22EF}", "dotsm": "\u{22EF}", "dotsi": "\u{22EF}",
+            "varGamma": "\u{1D6E4}", "varDelta": "\u{1D6E5}", "varTheta": "\u{1D6E9}", "varLambda": "\u{1D6EC}",
+            "varXi": "\u{1D6EF}", "varPi": "\u{1D6F1}", "varSigma": "\u{1D6F4}", "varUpsilon": "\u{1D6F6}",
+            "varPhi": "\u{1D6F7}", "varPsi": "\u{1D6F9}", "varOmega": "\u{1D6FA}",
+        ]
+        for (name, character) in symbols {
+            XCTAssertEqual(nuclei(try parse("\\\(name) ")), character, name)
+        }
+        for (name, character) in ["ni": "\u{220C}", "equiv": "\u{2262}", "geq": "\u{2271}", "sim": "\u{2241}",
+            "approx": "\u{2249}", "cong": "\u{2247}", "mid": "\u{2224}", "parallel": "\u{2226}",
+            "subset": "\u{2284}", "supset": "\u{2285}", "subseteq": "\u{2288}", "supseteq": "\u{2289}",
+            "to": "\u{219B}", "Rightarrow": "\u{21CF}"] {
+            XCTAssertEqual(nuclei(try parse("\\not\\\(name) ")), character, name)
+        }
+    }
+
     func testVarsigmaIsNotRho() throws {
         XCTAssertEqual(try parse("\\varsigma").atoms.first?.nucleus, "\u{03C2}")
     }
@@ -173,7 +251,8 @@ final class ArticleCommandsTests: XCTestCase {
     func testTheNewFormsRoundTrip() throws {
         for tex in [
             "\\tfrac{1}{2}", "\\dfrac{1}{2}", "\\bigl( x\\Biggr] ", "\\operatorname{tr}A",
-            "\\operatorname*{arg\\,max}_{x}",
+            "\\operatorname*{arg\\,max}_{x}", "\\begin{array}{lr}a&b\\\\ c&d\\end{array}",
+            "\\begin{alignedat}{2}a&=b&c&=d\\end{alignedat}", "\\begin{align}a&=b&c&=d\\end{align}",
         ] {
             XCTAssertEqual(MTMathListBuilder.mathListToString(try parse(tex)), tex)
         }

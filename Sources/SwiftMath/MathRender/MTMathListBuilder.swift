@@ -128,6 +128,20 @@ public struct MTMathListBuilder {
         .scriptOfScript: "scriptscriptstyle"
     ]
     
+    /// The `\big` family: each command's delimiter height as a multiple of the font size,
+    /// and the type it is spaced as. The heights are the ones plain.tex's struts ask of
+    /// `\left` at 10pt (10.8, 16.2, 21.6 and 27pt).
+    static let bigDelimiters: [String: (height: CGFloat, type: MTMathAtomType)] = {
+        var commands = [String: (height: CGFloat, type: MTMathAtomType)]()
+        for (name, height) in [("big", 1.08), ("Big", 1.62), ("bigg", 2.16), ("Bigg", 2.7)] {
+            commands[name] = (CGFloat(height), .ordinary)
+            commands[name + "l"] = (CGFloat(height), .open)
+            commands[name + "m"] = (CGFloat(height), .relation)
+            commands[name + "r"] = (CGFloat(height), .close)
+        }
+        return commands
+    }()
+    
     init(string: String) {
         self.error = nil
         self.string = string
@@ -227,7 +241,10 @@ public struct MTMathListBuilder {
             } else if char == "{" {
                 // this puts us in a recursive routine, and sets oneCharOnly to false and no stop character
                 if let subList = self.buildInternal(false, stopChar: "}") {
-                    prevAtom = subList.atoms.last
+                    // A script after a group belongs to the whole group. When the group ends with
+                    // scripts of its own, an empty node takes it, so {R^a}_b keeps its index order.
+                    let last = subList.atoms.last
+                    prevAtom = last?.superScript == nil && last?.subScript == nil ? last : nil
                     list.append(subList)
                     if oneCharOnly {
                         return list
@@ -254,9 +271,10 @@ public struct MTMathListBuilder {
                 }
                 
                 if let fontStyle = MTMathAtomFactory.fontStyleWithName(command) {
+                    self.skipSpaces() // before the argument, not in it: \\text {a}
                     let oldSpacesAllowed = spacesAllowed
                     // Text has special consideration where it allows spaces without escaping.
-                    spacesAllowed = command == "text"
+                    spacesAllowed = MTMathAtomFactory.textCommands.contains(command)
                     let oldFontStyle = currentFontStyle
                     currentFontStyle = fontStyle
                     if let sublist = self.buildInternal(true) {
@@ -294,6 +312,9 @@ public struct MTMathListBuilder {
                         return nil
                     }
                 }
+            } else if char == "~" {
+                // A space no line breaks at.
+                atom = MTMathAtomFactory.atom(forLatexSymbol: " ")
             } else if spacesAllowed && char == " " {
                 // If spaces are allowed then spaces do not need escaping with a \ before being used.
                 atom = MTMathAtomFactory.atom(forLatexSymbol: " ")
@@ -349,7 +370,8 @@ public struct MTMathListBuilder {
                 if atom.type == .fraction {
                     if let frac = atom as? MTFraction {
                         if frac.hasRule {
-                            str += "\\frac{\(mathListToString(frac.numerator!))}{\(mathListToString(frac.denominator!))}"
+                            let command = frac.style == .display ? "dfrac" : frac.style == .text ? "tfrac" : "frac"
+                            str += "\\\(command){\(mathListToString(frac.numerator!))}{\(mathListToString(frac.denominator!))}"
                         } else {
                             let command: String
                             if frac.leftDelimiter.isEmpty && frac.rightDelimiter.isEmpty {
@@ -376,7 +398,10 @@ public struct MTMathListBuilder {
                     }
                 } else if atom.type == .inner {
                     if let inner = atom as? MTInner {
-                        if inner.leftBoundary != nil || inner.rightBoundary != nil {
+                        if let height = inner.delimiterHeight, let delim = inner.leftBoundary {
+                            let command = Self.bigDelimiters.first { $0.value == (height, inner.spacingType) }?.key
+                            str += "\\\(command ?? "big")\(delimToString(delim: delim)) "
+                        } else if inner.leftBoundary != nil || inner.rightBoundary != nil {
                             if inner.leftBoundary != nil {
                                 str += "\\left\(delimToString(delim: inner.leftBoundary!)) "
                             } else {
@@ -452,15 +477,20 @@ public struct MTMathListBuilder {
                     }
                 } else if atom.type == .largeOperator {
                     let op = atom as! MTLargeOperator
-                    let command = MTMathAtomFactory.latexSymbolName(for: atom)
-                    let originalOp = MTMathAtomFactory.atom(forLatexSymbol: command!) as! MTLargeOperator
-                    str += "\\\(command!) "
-                    if originalOp.limits != op.limits {
-                        if op.limits {
-                            str += "\\limits "
-                        } else {
-                            str += "\\nolimits "
+                    if let command = MTMathAtomFactory.latexSymbolName(for: atom),
+                       let originalOp = MTMathAtomFactory.atom(forLatexSymbol: command) as? MTLargeOperator {
+                        str += "\\\(command) "
+                        if originalOp.limits != op.limits {
+                            if op.limits {
+                                str += "\\limits "
+                            } else {
+                                str += "\\nolimits "
+                            }
                         }
+                    } else {
+                        // A name \operatorname gave.
+                        let name = op.nucleus.replacingOccurrences(of: " ", with: "\\,")
+                        str += "\\operatorname\(op.limits ? "*" : ""){\(name)}"
                     }
                 } else if atom.type == .space {
                     if let space = atom as? MTMathSpace {
@@ -522,6 +552,9 @@ public struct MTMathListBuilder {
     }
     
     mutating func atomForCommand(_ command:String) -> MTMathAtom? {
+        if command == "dots" {
+            return MTMathAtomFactory.atom(forLatexSymbol: self.isOperatorNext() ? "cdots" : "ldots")
+        }
         if let atom = MTMathAtomFactory.atom(forLatexSymbol: command) {
             return atom
         }
@@ -535,6 +568,41 @@ public struct MTMathListBuilder {
             frac.numerator = self.buildInternal(true)
             frac.denominator = self.buildInternal(true)
             return frac;
+        } else if command == "dfrac" || command == "tfrac" || command == "cfrac" {
+            if command == "cfrac" && self.nextCharacterIs("[") {
+                // Its optional argument aligns the numerator, which nothing here does.
+                self.setError(.invalidCommand, message:"Invalid command \\\(command)")
+                return nil
+            }
+            // A fraction in a style of its own.
+            let frac = MTFraction()
+            frac.style = command == "tfrac" ? .text : .display
+            frac.numerator = self.buildInternal(true)
+            frac.denominator = self.buildInternal(true)
+            return frac;
+        } else if command == "operatorname" {
+            return self.readOperatorName()
+        } else if let big = Self.bigDelimiters[command] {
+            let inner = MTInner()
+            inner.leftBoundary = self.getBoundaryAtom(command)
+            if inner.leftBoundary == nil {
+                return nil;
+            }
+            inner.innerList = MTMathList()
+            inner.delimiterHeight = big.height
+            inner.spacingType = big.type
+            return inner
+        } else if command == "not" {
+            return self.readNegation()
+        } else if command == "vphantom" {
+            // It only takes up height, which rows and delimiters here size without it.
+            _ = self.buildInternal(true)
+            return error == nil ? MTMathSpace(space: 0) : nil
+        } else if command == "nonumber" || command == "notag" {
+            // No equation has a number here.
+            return MTMathSpace(space: 0)
+        } else if command == "Box" {
+            return MTMathAtom(type: .ordinary, value: UnicodeSymbol.whiteSquare)
         } else if command == "binom" {
             // A binom command has 2 arguments
             let frac = MTFraction(hasRule: false)
@@ -599,7 +667,19 @@ public struct MTMathListBuilder {
             if env == nil {
                 return nil;
             }
+            guard let columns = self.readEnvironmentArguments(env!) else {
+                return nil;
+            }
             let table = self.buildTable(env: env, firstList:nil, isRow:false)
+            if env == "array", let array = table as? MTMathTable {
+                if array.numColumns > columns.count {
+                    self.setError(.invalidNumColumns, message:"array environment has more columns than its argument")
+                    return nil;
+                }
+                for (i, alignment) in columns.enumerated() {
+                    array.set(alignment: alignment, forColumn: i)
+                }
+            }
             return table
         } else if command == "color" {
             // A color command has 2 arguments
@@ -749,6 +829,9 @@ public struct MTMathListBuilder {
             fracList.add(frac)
             return fracList
         } else if command == "\\" || command == "cr" {
+            if command == "\\" {
+                self.skipRowBreakArguments()
+            }
             if currentEnv != nil {
                 // Stop the current list and increment the row count
                 currentEnv!.numRows+=1
@@ -900,7 +983,10 @@ public struct MTMathListBuilder {
         }
         
         self.skipSpaces()
-        let env = self.readString()
+        var env = self.readString()
+        if self.nextCharacterIs("*") {
+            env.append(self.getNextCharacter())
+        }
         
         if !self.expectCharacter("}") {
             // We didn"t find an closing brace, so invalid format.
@@ -908,6 +994,139 @@ public struct MTMathListBuilder {
             return nil;
         }
         return env
+    }
+    
+    func nextCharacterIs(_ ch: Character) -> Bool {
+        self.hasCharacters && string[currentCharIndex] == ch
+    }
+    
+    /// Reads the argument between `open` and `close` at the current position and returns
+    /// what is between them. When `accepts` refuses that, or there is no such argument,
+    /// it returns nil and reads nothing.
+    mutating func readArgument(_ open: Character, _ close: Character, where accepts: (String) -> Bool) -> String? {
+        let start = currentCharIndex
+        self.skipSpaces()
+        if self.nextCharacterIs(open) {
+            _ = self.getNextCharacter()
+            var argument = ""
+            while self.hasCharacters {
+                let char = self.getNextCharacter()
+                if char == close {
+                    if accepts(argument) {
+                        return argument
+                    }
+                    break
+                }
+                argument.append(char)
+            }
+        }
+        currentCharIndex = start
+        return nil
+    }
+    
+    /// Reads what an environment takes after its name: the number of column pairs of the
+    /// `alignat` family, the columns of an `array`, and the vertical position (`[t]`) of
+    /// those that can have one. Returns an array's columns, none for any other
+    /// environment, and nil with an error set when the argument is missing or asks for
+    /// something that is not drawn (a `|` between columns).
+    mutating func readEnvironmentArguments(_ env: String) -> [MTColumnAlignment]? {
+        if ["aligned", "alignedat", "gathered", "array"].contains(env) {
+            _ = self.readArgument("[", "]") { ["t", "b", "c"].contains($0) }
+        }
+        if ["alignedat", "alignat", "alignat*"].contains(env),
+           self.readArgument("{", "}", where: { Int($0.trimmingCharacters(in: .whitespaces)) != nil }) == nil {
+            self.setError(.characterNotFound, message: "Missing number of columns")
+            return nil
+        }
+        guard env == "array" else { return [] }
+        let alignments: [Character: MTColumnAlignment] = ["l": .left, "c": .center, "r": .right]
+        guard let columns = self.readArgument("{", "}", where: { $0.allSatisfy { $0 == " " || alignments[$0] != nil } }) else {
+            self.setError(.invalidEnv, message: "Unknown columns of an array")
+            return nil
+        }
+        return columns.compactMap { alignments[$0] }
+    }
+    
+    /// Steps over what `\\` takes: a `*`, and the extra space below the row (`[6pt]`).
+    /// Neither is drawn. A bracket that holds no length is left, to be read as content.
+    mutating func skipRowBreakArguments() {
+        if self.nextCharacterIs("*") {
+            _ = self.getNextCharacter()
+        }
+        _ = self.readArgument("[", "]", where: Self.isLength)
+    }
+    
+    /// Whether `text` is a TeX length: a number and a unit, as `6pt` or `-0.5 em`.
+    static func isLength(_ text: String) -> Bool {
+        var number = text.filter { $0 != " " }
+        let unit = String(number.suffix(2))
+        guard ["pt", "mm", "cm", "in", "ex", "em", "mu", "bp", "pc", "dd", "cc", "sp", "px"].contains(unit) else { return false }
+        number.removeLast(2)
+        if number.first == "-" || number.first == "+" {
+            number.removeFirst()
+        }
+        return number.contains { $0.isNumber } && number.allSatisfy { $0.isNumber || $0 == "." || $0 == "," }
+    }
+    
+    /// Whether an operator or a relation follows, before which `\dots` is raised.
+    func isOperatorNext() -> Bool {
+        var next = self
+        next.skipSpaces()
+        guard next.hasCharacters else { return false }
+        let char = next.getNextCharacter()
+        let atom = char == "\\" ? MTMathAtomFactory.atom(forLatexSymbol: next.readCommand())
+            : MTMathAtomFactory.atom(forCharacter: char)
+        guard let type = atom?.type else { return false }
+        return type == .binaryOperator || type == .relation || type == .largeOperator
+    }
+    
+    /// Reads the name `\operatorname` gives an operator. A name is upright letters, digits
+    /// and spaces; anything else in it (a script, a fraction, another font) is not a name
+    /// an operator here can hold, so it is refused rather than drawn without it.
+    mutating func readOperatorName() -> MTMathAtom? {
+        let limits = self.nextCharacterIs("*")
+        if limits {
+            _ = self.getNextCharacter()
+        }
+        let oldFontStyle = currentFontStyle
+        currentFontStyle = .roman
+        let content = self.buildInternal(true)
+        currentFontStyle = oldFontStyle
+        
+        var name = ""
+        for atom in content?.atoms ?? [] {
+            let isPlain = atom.fontStyle == .roman && atom.subScript == nil && atom.superScript == nil
+            if let space = atom as? MTMathSpace {
+                name += space.space > 0 ? " " : ""
+            } else if isPlain && atom.nucleus == "\u{2212}" {
+                name += "-"
+            } else if isPlain && [.variable, .number, .ordinary].contains(atom.type) {
+                name += atom.nucleus
+            } else {
+                name = ""
+                break
+            }
+        }
+        name = name.trimmingCharacters(in: .whitespaces)
+        if name.isEmpty {
+            self.setError(.invalidCommand, message:"Invalid command \\operatorname")
+            return nil
+        }
+        return MTMathAtomFactory.operatorWithName(name, limits: limits)
+    }
+    
+    /// Reads the relation after `\not` as its negated symbol; one that has none is refused.
+    mutating func readNegation() -> MTMathAtom? {
+        self.skipSpaces()
+        if self.hasCharacters {
+            let char = self.getNextCharacter()
+            let name = char == "\\" ? self.readCommand() : String(char)
+            if let negated = MTMathAtomFactory.negations[MTMathAtomFactory.aliases[name] ?? name] {
+                return MTMathAtom(type: .relation, value: negated)
+            }
+        }
+        self.setError(.invalidCommand, message:"Invalid command \\not")
+        return nil
     }
     
     func MTAssertNotSpace(_ ch: Character) {
@@ -958,6 +1177,11 @@ public struct MTMathListBuilder {
         if !currentEnv!.ended && currentEnv!.envName != nil {
             self.setError(.missingEnd, message: "Missing \\end")
             return nil
+        }
+        
+        if currentEnv!.envName != nil, rows.count > 1, let last = rows.last, last.count == 1, last[0].atoms.isEmpty {
+            // A row break before \\end closes the last row, it does not start another.
+            rows.removeLast()
         }
         
         var error:NSError? = self.error

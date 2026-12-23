@@ -603,7 +603,11 @@ public class MTTypesetter {
                     }
                     let frac = atom as! MTFraction?
                     self.addInterElementSpace(prevNode, currentType:atom.type)
+                    // \dfrac and \tfrac set the fraction, and nothing after it, in their own style.
+                    let outerStyle = style
+                    if let fracStyle = frac!.style { style = fracStyle }
                     let display = self.makeFraction(frac)
+                    style = outerStyle
                     displayAtoms.append(display!)
                     currentPosition.x += display!.width;
                     // add super scripts || subscripts
@@ -626,8 +630,11 @@ public class MTTypesetter {
                     if currentLine.length > 0 {
                         self.addDisplayLine()
                     }
-                    self.addInterElementSpace(prevNode, currentType:atom.type)
                     let inner =  atom as! MTInner?
+                    // A delimiter of the \big family is spaced as an opening, closing,
+                    // relation or ordinary atom; any other inner atom as an inner one.
+                    atom.type = inner!.spacingType
+                    self.addInterElementSpace(prevNode, currentType:atom.type)
                     var display : MTDisplay? = nil
                     if inner!.leftBoundary != nil || inner!.rightBoundary != nil {
                         display = self.makeLeftRight(inner)
@@ -1308,7 +1315,9 @@ public class MTTypesetter {
         }
         let limits = op.limits && style == .display
         var delta = CGFloat(0)
-        if op.nucleus.count == 1 {
+        // One letter is a name (`\operatorname{E}`), set on the baseline as a longer one is;
+        // only a symbol is enlarged and centred on the axis.
+        if op.nucleus.count == 1 && !op.nucleus.first!.isLetter {
             var glyph = self.findGlyphForCharacterAtIndex(op.nucleus.startIndex, inString:op.nucleus)
             if style == .display && glyph != 0 {
                 // Enlarge the character in display style.
@@ -1485,7 +1494,7 @@ public class MTTypesetter {
         let d2 = 2 * delta - MTTypesetter.kDelimiterShortfallPoints;  // This represents a shortfall of 5pt
         // The size of the delimiter glyph should cover at least 90% of the formula or
         // be at most 5pt short.
-        let glyphHeight = max(d1, d2);
+        let glyphHeight = inner!.delimiterHeight.map { $0 * styleFont.fontSize } ?? max(d1, d2);
         
         var innerElements = [MTDisplay]()
         var position = CGPoint.zero

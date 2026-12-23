@@ -24,7 +24,15 @@ public class MTMathAtomFactory {
         "gets" : "leftarrow",
         "to" : "rightarrow",
         "iff" : "Longleftrightarrow",
-        "AA" : "angstrom"
+        "AA" : "angstrom",
+        "dots" : "ldots", // before an operator the builder reads it as \cdots
+        "dotsc" : "ldots",
+        "dotso" : "ldots",
+        "dotsb" : "cdots",
+        "dotsm" : "cdots",
+        "dotsi" : "cdots",
+        "varnothing" : "emptyset",
+        "smallsetminus" : "setminus"
     ]
     
     public static let delimiters = [
@@ -43,6 +51,10 @@ public class MTMathAtomFactory {
         "||" : "\u{2016}",
         "Vert" : "\u{2016}",
         "vert" : "|",
+        "lvert" : "|",
+        "rvert" : "|",
+        "lVert" : "\u{2016}",
+        "rVert" : "\u{2016}",
         "uparrow" : "\u{2191}",
         "downarrow" : "\u{2193}",
         "updownarrow" : "\u{2195}",
@@ -158,7 +170,7 @@ public class MTMathAtomFactory {
         "omicron" : MTMathAtom(type: .variable, value: "\u{03BF}"),
         "pi" : MTMathAtom(type: .variable, value: "\u{03C0}"),
         "rho" : MTMathAtom(type: .variable, value: "\u{03C1}"),
-        "varsigma" : MTMathAtom(type: .variable, value: "\u{03C1}"),
+        "varsigma" : MTMathAtom(type: .variable, value: "\u{03C2}"),
         "sigma" : MTMathAtom(type: .variable, value: "\u{03C3}"),
         "tau" : MTMathAtom(type: .variable, value: "\u{03C4}"),
         "upsilon" : MTMathAtom(type: .variable, value: "\u{03C5}"),
@@ -187,18 +199,34 @@ public class MTMathAtomFactory {
         "Phi" : MTMathAtom(type: .variable, value: "\u{03A6}"),
         "Psi" : MTMathAtom(type: .variable, value: "\u{03A8}"),
         "Omega" : MTMathAtom(type: .variable, value: "\u{03A9}"),
+        // Italic capital greek characters
+        "varGamma" : MTMathAtom(type: .ordinary, value: "\u{0001D6E4}"),
+        "varDelta" : MTMathAtom(type: .ordinary, value: "\u{0001D6E5}"),
+        "varTheta" : MTMathAtom(type: .ordinary, value: "\u{0001D6E9}"),
+        "varLambda" : MTMathAtom(type: .ordinary, value: "\u{0001D6EC}"),
+        "varXi" : MTMathAtom(type: .ordinary, value: "\u{0001D6EF}"),
+        "varPi" : MTMathAtom(type: .ordinary, value: "\u{0001D6F1}"),
+        "varSigma" : MTMathAtom(type: .ordinary, value: "\u{0001D6F4}"),
+        "varUpsilon" : MTMathAtom(type: .ordinary, value: "\u{0001D6F6}"),
+        "varPhi" : MTMathAtom(type: .ordinary, value: "\u{0001D6F7}"),
+        "varPsi" : MTMathAtom(type: .ordinary, value: "\u{0001D6F9}"),
+        "varOmega" : MTMathAtom(type: .ordinary, value: "\u{0001D6FA}"),
 
         // Open
         "lceil" : MTMathAtom(type: .open, value: "\u{2308}"),
         "lfloor" : MTMathAtom(type: .open, value: "\u{230A}"),
         "langle" : MTMathAtom(type: .open, value: "\u{27E8}"),
         "lgroup" : MTMathAtom(type: .open, value: "\u{27EE}"),
+        "lvert" : MTMathAtom(type: .open, value: "|"),
+        "lVert" : MTMathAtom(type: .open, value: "\u{2016}"),
 
         // Close
         "rceil" : MTMathAtom(type: .close, value: "\u{2309}"),
         "rfloor" : MTMathAtom(type: .close, value: "\u{230B}"),
         "rangle" : MTMathAtom(type: .close, value: "\u{27E9}"),
         "rgroup" : MTMathAtom(type: .close, value: "\u{27EF}"),
+        "rvert" : MTMathAtom(type: .close, value: "|"),
+        "rVert" : MTMathAtom(type: .close, value: "\u{2016}"),
 
         // Arrows
         "leftarrow" : MTMathAtom(type: .relation, value: "\u{2190}"),
@@ -258,6 +286,36 @@ public class MTMathAtomFactory {
         "models" : MTMathAtom(type: .relation, value: "\u{22A7}"),
         "perp" : MTMathAtom(type: .relation, value: "\u{27C2}"),
         "implies" : MTMathAtom(type: .relation, value: "\u{27F9}"),
+        "triangleq" : MTMathAtom(type: .relation, value: "\u{225C}"),
+        "leqslant" : MTMathAtom(type: .relation, value: "\u{2A7D}"),
+        "geqslant" : MTMathAtom(type: .relation, value: "\u{2A7E}"),
+        "lesssim" : MTMathAtom(type: .relation, value: "\u{2272}"),
+        "gtrsim" : MTMathAtom(type: .relation, value: "\u{2273}"),
+        "preceq" : MTMathAtom(type: .relation, value: "\u{2AAF}"),
+        "succeq" : MTMathAtom(type: .relation, value: "\u{2AB0}"),
+        "subsetneq" : MTMathAtom(type: .relation, value: "\u{228A}"),
+        "supsetneq" : MTMathAtom(type: .relation, value: "\u{228B}"),
+        "nsubseteq" : MTMathAtom(type: .relation, value: "\u{2288}"),
+        "nsupseteq" : MTMathAtom(type: .relation, value: "\u{2289}"),
+        "nmid" : MTMathAtom(type: .relation, value: "\u{2224}"),
+        "nparallel" : MTMathAtom(type: .relation, value: "\u{2226}"),
+        "vdash" : MTMathAtom(type: .relation, value: "\u{22A2}"),
+        "dashv" : MTMathAtom(type: .relation, value: "\u{22A3}"),
+        "vDash" : MTMathAtom(type: .relation, value: "\u{22A8}"),
+        "Vdash" : MTMathAtom(type: .relation, value: "\u{22A9}"),
+        "trianglelefteq" : MTMathAtom(type: .relation, value: "\u{22B4}"),
+        "coloneqq" : MTMathAtom(type: .relation, value: "\u{2254}"),
+        "therefore" : MTMathAtom(type: .relation, value: "\u{2234}"),
+        "because" : MTMathAtom(type: .relation, value: "\u{2235}"),
+        "hookrightarrow" : MTMathAtom(type: .relation, value: "\u{21AA}"),
+        "hookleftarrow" : MTMathAtom(type: .relation, value: "\u{21A9}"),
+        "rightharpoonup" : MTMathAtom(type: .relation, value: "\u{21C0}"),
+        "rightharpoondown" : MTMathAtom(type: .relation, value: "\u{21C1}"),
+        "leftharpoonup" : MTMathAtom(type: .relation, value: "\u{21BC}"),
+        "leftharpoondown" : MTMathAtom(type: .relation, value: "\u{21BD}"),
+        "rightleftharpoons" : MTMathAtom(type: .relation, value: "\u{21CC}"),
+        "longmapsto" : MTMathAtom(type: .relation, value: "\u{27FC}"),
+        "twoheadrightarrow" : MTMathAtom(type: .relation, value: "\u{21A0}"),
 
         // operators
         "times" : MTMathAtomFactory.times(),
@@ -525,6 +583,25 @@ public class MTMathAtomFactory {
         "bm": .boldItalic,
         "boldsymbol": .boldItalic,
         "text": .roman,
+        "mbox": .roman,
+        "hbox": .roman,
+    ]
+    
+    /// The font commands that hold text, where a space is a space.
+    static let textCommands: Set<String> = [
+        "text", "textrm", "textbf", "textit", "textsf", "texttt", "mbox", "hbox"
+    ]
+    
+    /// What `\not` makes of the relation after it, by its character or command name.
+    static let negations = [
+        "=" : UnicodeSymbol.notEqual, "<" : "\u{226E}", ">" : "\u{226F}",
+        "in" : "\u{2209}", "ni" : "\u{220C}", "equiv" : "\u{2262}",
+        "leq" : "\u{2270}", "geq" : "\u{2271}", "sim" : "\u{2241}",
+        "approx" : "\u{2249}", "cong" : "\u{2247}",
+        "mid" : "\u{2224}", "parallel" : "\u{2226}",
+        "subset" : "\u{2284}", "supset" : "\u{2285}",
+        "subseteq" : "\u{2288}", "supseteq" : "\u{2289}",
+        "rightarrow" : "\u{219B}", "Rightarrow" : "\u{21CF}"
     ]
     
     public static func fontStyleWithName(_ fontName:String) -> MTFontStyle? {
@@ -792,7 +869,21 @@ public class MTMathAtomFactory {
         "bmatrix": ["[", "]"],
         "Bmatrix": ["{", "}"],
         "vmatrix": ["vert", "vert"],
-        "Vmatrix": ["Vert", "Vert"]
+        "Vmatrix": ["Vert", "Vert"],
+        "smallmatrix": []
+    ]
+    
+    /// The environments of right- and left-aligned column pairs, and the space in mu
+    /// between one pair and the next.
+    static let alignedEnvs: [String: CGFloat] = [
+        "eqalign": 36,
+        "split": 36,
+        "aligned": 36,
+        "align": 36,
+        "align*": 36,
+        "alignedat": 0,
+        "alignat": 0,
+        "alignat*": 0
     ]
     
     /** Builds a table for a given environment with the given rows. Returns a `MTMathAtom` containing the
@@ -821,11 +912,13 @@ public class MTMathAtomFactory {
             return table
         } else if let env = env {
             if let delims = matrixEnvs[env] {
-                table.environment = "matrix"
+                // A small matrix keeps its own name: its cells are in script style.
+                let isSmall = env == "smallmatrix"
+                table.environment = isSmall ? env : "matrix"
                 table.interRowAdditionalSpacing = 0
-                table.interColumnSpacing = 18
+                table.interColumnSpacing = isSmall ? 6 : 18
                 
-                let style = MTMathStyle(style: .text)
+                let style = MTMathStyle(style: isSmall ? .script : .text)
                 
                 for i in 0..<table.cells.count {
                     for j in 0..<table.cells[i].count {
@@ -842,8 +935,21 @@ public class MTMathAtomFactory {
                 } else {
                     return table
                 }
-            } else if env == "eqalign" || env == "split" || env == "aligned" {
-                if table.numColumns != 2 {
+            } else if env == "array" {
+                // The builder aligns the columns, from the environment's argument.
+                table.interRowAdditionalSpacing = 0
+                table.interColumnSpacing = 18
+                
+                let style = MTMathStyle(style: .text)
+                for i in 0..<table.cells.count {
+                    for j in 0..<table.cells[i].count {
+                        table.cells[i][j].insert(style, at: 0)
+                    }
+                }
+                
+                return table
+            } else if let pairSpacing = alignedEnvs[env] {
+                if (env == "eqalign" && table.numColumns != 2) || (env == "split" && table.numColumns > 2) {
                     let message = "\(env) environment can only have 2 columns"
                     if error == nil {
                         error = NSError(domain: MTParseError, code: MTParseErrors.invalidNumColumns.rawValue, userInfo: [NSLocalizedDescriptionKey:message])
@@ -851,22 +957,28 @@ public class MTMathAtomFactory {
                     return nil
                 }
                 
-                let spacer = MTMathAtom(type: .ordinary, value: "")
-                
+                // The second column of a pair starts with an empty atom, so a relation or
+                // operator there is spaced as it is after the first. The first column of
+                // every pair but the first starts with the space between pairs.
                 for i in 0..<table.cells.count {
-                    if table.cells[i].count >= 2 {
-                        table.cells[i][1].insert(spacer, at: 0)
+                    for j in 1..<max(table.cells[i].count, 1) {
+                        if j % 2 == 1 {
+                            table.cells[i][j].insert(MTMathAtom(type: .ordinary, value: ""), at: 0)
+                        } else if pairSpacing > 0 {
+                            table.cells[i][j].insert(MTMathSpace(space: pairSpacing), at: 0)
+                        }
                     }
                 }
                 
                 table.interRowAdditionalSpacing = 1
                 table.interColumnSpacing = 0
                 
-                table.set(alignment: .right, forColumn: 0)
-                table.set(alignment: .left, forColumn: 1)
+                for j in 0..<table.numColumns {
+                    table.set(alignment: j % 2 == 0 ? .right : .left, forColumn: j)
+                }
                 
                 return table
-            } else if env == "displaylines" || env == "gather" {
+            } else if ["displaylines", "gather", "gather*", "gathered"].contains(env) {
                 if table.numColumns != 1 {
                     let message = "\(env) environment can only have 1 column"
                     if error == nil {
@@ -899,8 +1011,8 @@ public class MTMathAtomFactory {
                 
                 return table
             } else if env == "cases" {
-                if table.numColumns != 2 {
-                    let message = "cases environment can only have 2 columns"
+                if table.numColumns < 1 || table.numColumns > 2 {
+                    let message = "cases environment can only have 1 or 2 columns"
                     if error == nil {
                         error = NSError(domain: MTParseError, code: MTParseErrors.invalidNumColumns.rawValue, userInfo: [NSLocalizedDescriptionKey:message])
                     }
@@ -910,8 +1022,9 @@ public class MTMathAtomFactory {
                 table.interRowAdditionalSpacing = 0
                 table.interColumnSpacing = 18
                 
-                table.set(alignment: .left, forColumn: 0)
-                table.set(alignment: .left, forColumn: 1)
+                for j in 0..<table.numColumns {
+                    table.set(alignment: .left, forColumn: j)
+                }
                 
                 let style = MTMathStyle(style: .text)
                 for i in 0..<table.cells.count {

@@ -146,4 +146,51 @@ final class AddedCommandsTests: XCTestCase {
         XCTAssertTrue(inked(rows: baselineRow + 1 ..< height - 2), "nothing drawn below the baseline")
         XCTAssertTrue(inked(rows: 0 ..< baselineRow), "nothing drawn above the baseline")
     }
+
+    // MARK: The commands of ArticleCommandsTests, set
+
+    func testArticleFormulasTypeset() throws {
+        for tex in [
+            "\\begin{align} f(x) &= \\tfrac{a_0}{2} + \\dots + a_n \\\\[6pt] &= \\operatorname{E}[X] \\\\ \\end{align}",
+            "\\begin{alignedat}{2} a &= b & \\quad c &= d \\end{alignedat}",
+            "\\begin{array}{lcr} a & b & c \\\\ d & e & f \\end{array}",
+            "\\bigl( \\begin{smallmatrix} a & b \\\\ c & d \\end{smallmatrix} \\bigr)",
+            "\\Bigl| \\sum_{k} c_k \\Bigr|^2 \\triangleq \\biggl\\{ x \\Bigm| y \\biggr\\}",
+            "\\operatorname*{arg\\,max}_{x} f(x) \\not\\in \\varnothing",
+            "{R^\\alpha}_{\\mu\\alpha\\nu} \\textrm{ for all } \\mu",
+        ] {
+            _ = try typeset(tex)
+            _ = try typeset(tex, style: .text)
+        }
+    }
+
+    func testAFractionsOwnStyleSetsItAndNothingAfterIt() throws {
+        func height(_ tex: String, _ style: MTLineStyle) throws -> CGFloat {
+            let display = try typeset(tex, style: style)
+            return display.ascent + display.descent
+        }
+        XCTAssertEqual(try height("\\tfrac{1}{2}", .display), try height("\\frac{1}{2}", .text), accuracy: 0.01)
+        XCTAssertEqual(try height("\\dfrac{1}{2}", .text), try height("\\frac{1}{2}", .display), accuracy: 0.01)
+        XCTAssertEqual(try height("\\tfrac{1}{2}\\frac{1}{2}", .display), try height("\\frac{1}{2}", .display), accuracy: 0.01)
+        XCTAssertEqual(try height("\\dfrac{1}{2}\\sum", .text), try height("\\dfrac{1}{2}", .text), accuracy: 0.01)
+    }
+
+    func testBigDelimitersGrowInOrder() throws {
+        for style in [MTLineStyle.display, .text] {
+            let heights = try ["(", "\\bigl(", "\\Bigl(", "\\biggl(", "\\Biggl("].map { tex in
+                let display = try typeset(tex, style: style)
+                return display.ascent + display.descent
+            }
+            for (smaller, larger) in zip(heights, heights.dropFirst()) {
+                XCTAssertLessThan(smaller, larger)
+            }
+        }
+    }
+
+    func testAOneLetterOperatorNameSitsOnTheBaselineAtItsOwnSize() throws {
+        let name = try typeset("\\operatorname{E}")
+        let letter = try typeset("\\mathrm{E}")
+        XCTAssertEqual(name.ascent, letter.ascent, accuracy: 0.01)
+        XCTAssertEqual(name.descent, letter.descent, accuracy: 0.01)
+    }
 }

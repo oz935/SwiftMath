@@ -320,12 +320,21 @@ public class MTMathAtom: NSObject {
 
 func isNotBinaryOperator(_ prevNode:MTMathAtom?) -> Bool {
     guard let prevNode = prevNode else { return true }
-    return prevNode.type.isNotBinaryOperator()
+    return spacingType(of: prevNode).isNotBinaryOperator()
+}
+
+/// The type `atom` is spaced as: its own, but for a delimiter of the `\\big` family,
+/// an `MTInner` that `\\bigl` makes an opening one, `\\bigr` a closing one.
+func spacingType(of atom:MTMathAtom) -> MTMathAtomType {
+    (atom as? MTInner)?.spacingType ?? atom.type
 }
 
 // MARK: - MTFraction
 
 public class MTFraction: MTMathAtom {
+    /// The style the fraction is set in whatever is around it (`\\dfrac` is display,
+    /// `\\tfrac` text), or nil for the style of the list it is in.
+    public var style: MTLineStyle?
     public var hasRule: Bool = true
     public var leftDelimiter = ""
     public var rightDelimiter = ""
@@ -341,6 +350,7 @@ public class MTFraction: MTMathAtom {
             self.hasRule = frac.hasRule
             self.leftDelimiter = frac.leftDelimiter
             self.rightDelimiter = frac.rightDelimiter
+            self.style = frac.style
         }
     }
     
@@ -510,8 +520,17 @@ public class MTInner: MTMathAtom {
         }
     }
     
+    /// For a delimiter of the `\big` family, which has one boundary and no content:
+    /// its least height as a multiple of the font size. Nil when the boundaries are
+    /// sized to the inner list, as `\left` and `\right` are.
+    public var delimiterHeight: CGFloat?
+    /// The type the atom is spaced as next to its neighbours.
+    public var spacingType = MTMathAtomType.inner
+    
     init(_ inner:MTInner?) {
         super.init(inner)
+        self.delimiterHeight = inner?.delimiterHeight
+        self.spacingType = inner?.spacingType ?? .inner
         self.type = .inner
         self.innerList = MTMathList(inner?.innerList)
         self.leftBoundary = MTMathAtom(inner?.leftBoundary)
@@ -954,7 +973,7 @@ public class MTMathList : NSObject {
                 newNode.indexRange = NSMakeRange(index, 1)
             }
             
-            switch newNode.type {
+            switch spacingType(of: newNode) {
             case .binaryOperator:
                 if isNotBinaryOperator(prevNode)  {
                     newNode.type = .unaryOperator

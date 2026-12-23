@@ -20,6 +20,14 @@
 >   operators, delimiters and fraction/radical rules in any other context).
 > - `\underbrace{...}_{...}`: a brace under the content, the label under the
 >   brace in every style; wide content uses the font's brace parts.
+> - The commands long mathematics and physics articles use and upstream
+>   refuses: `align`, `alignat`, `alignedat`, `gather*`, `gathered`,
+>   `smallmatrix` and `array` (`l`, `c` and `r` columns), `\\[6pt]`, `\dfrac`,
+>   `\tfrac`, `\cfrac`, the `\big` family, `\operatorname`, `\dots`, `\not`,
+>   `\textrm` and the other text commands with their spaces, and about 60
+>   symbols. A form that cannot be drawn as written stays a parse error.
+> - A script after a group that has scripts of its own keeps its place
+>   (`{R^a}_b`), and a row break before `\end` adds no empty row.
 
 `SwiftMath` provides a full Swift implementation of [iosMath](https://travis-ci.org/kostub/iosMath) 
 for displaying beautifully rendered math equations in iOS and MacOS applications. It typesets formulae written 

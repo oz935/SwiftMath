@@ -157,11 +157,13 @@ final class ArticleCommandsTests: XCTestCase {
     // MARK: Scripts
 
     func testAScriptAfterAGroupWithScriptsKeepsTheIndexOrder() throws {
-        let staggered = try parse("{R^a}_{b}")
-        XCTAssertEqual(staggered.atoms.count, 2)
-        XCTAssertEqual(nuclei(staggered.atoms[0].superScript), "a")
-        XCTAssertNil(staggered.atoms[0].subScript)
-        XCTAssertEqual(nuclei(staggered.atoms[1].subScript), "b")
+        for tex in ["{R^a}_{b}", "\\mathbf{R^a}_{b}"] {
+            let staggered = try parse(tex)
+            XCTAssertEqual(staggered.atoms.count, 2, tex)
+            XCTAssertEqual(nuclei(staggered.atoms[0].superScript), "a", tex)
+            XCTAssertNil(staggered.atoms[0].subScript, tex)
+            XCTAssertEqual(nuclei(staggered.atoms[1].subScript), "b", tex)
+        }
         // One without scripts of its own takes the script itself.
         XCTAssertEqual(nuclei(try parse("{R}_{b}").atoms.first?.subScript), "b")
     }

@@ -241,10 +241,7 @@ public struct MTMathListBuilder {
             } else if char == "{" {
                 // this puts us in a recursive routine, and sets oneCharOnly to false and no stop character
                 if let subList = self.buildInternal(false, stopChar: "}") {
-                    // A script after a group belongs to the whole group. When the group ends with
-                    // scripts of its own, an empty node takes it, so {R^a}_b keeps its index order.
-                    let last = subList.atoms.last
-                    prevAtom = last?.superScript == nil && last?.subScript == nil ? last : nil
+                    prevAtom = self.scriptTarget(after: subList)
                     list.append(subList)
                     if oneCharOnly {
                         return list
@@ -282,7 +279,7 @@ public struct MTMathListBuilder {
                         currentFontStyle = oldFontStyle
                         spacesAllowed = oldSpacesAllowed
                         
-                        prevAtom = sublist.atoms.last
+                        prevAtom = self.scriptTarget(after: sublist)
                         list.append(sublist)
                         if oneCharOnly {
                             return list
@@ -994,6 +991,13 @@ public struct MTMathListBuilder {
             return nil;
         }
         return env
+    }
+    
+    /// The atom that takes a script after a group: the group's last one, or none when that
+    /// has scripts of its own. An empty atom takes it then, so {R^a}_b keeps its index order.
+    func scriptTarget(after group: MTMathList) -> MTMathAtom? {
+        guard let last = group.atoms.last, last.superScript == nil, last.subScript == nil else { return nil }
+        return last
     }
     
     func nextCharacterIs(_ ch: Character) -> Bool {

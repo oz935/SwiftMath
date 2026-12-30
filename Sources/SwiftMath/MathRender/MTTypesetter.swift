@@ -474,6 +474,12 @@ public class MTTypesetter {
         var prevNode:MTMathAtom? = nil
         var lastType:MTMathAtomType!
         for atom in preprocessed {
+            let firstNew = displayAtoms.count
+            defer {
+                for display in displayAtoms[firstNew...] where !(display is MTCTLineDisplay) {
+                    display.sourceRange = atom.sourceRange
+                }
+            }
             switch atom.type {
                 case .number, .variable,. unaryOperator:
                     // These should never appear as they should have been removed by preprocessing

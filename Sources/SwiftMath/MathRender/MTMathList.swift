@@ -186,6 +186,11 @@ public class MTMathAtom: NSObject {
     /// which fuse MTMathAtoms to track the position of the current MTMathAtom in the original list.
     public var indexRange = NSRange(location: 0, length: 0) // indexRange in list that this atom tracks:
     
+    /// Where in the parsed string this atom was read from, in UTF-8 offsets: a symbol's
+    /// character or command, a construct with its arguments. Scripts are not part of it. Nil
+    /// for an atom nothing in the string stands for, as the empty base of a lone script.
+    public internal(set) var sourceRange: Range<Int>?
+    
     /** The font style to be used for the atom. */
     var fontStyle: MTFontStyle = .defaultStyle
     
@@ -200,6 +205,7 @@ public class MTMathAtom: NSObject {
         self.subScript = MTMathList(atom.subScript)
         self.superScript = MTMathList(atom.superScript)
         self.indexRange = atom.indexRange
+        self.sourceRange = atom.sourceRange
         self.fontStyle = atom.fontStyle
         self.fusedAtoms = atom.fusedAtoms
     }

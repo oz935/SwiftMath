@@ -123,6 +123,9 @@ public class MTDisplay:NSObject {
     var localTextColor: MTColor?
     /// The background color for this display
     var localBackgroundColor: MTColor?
+    /// The `sourceRange` of the atom this display draws. A line of symbols has none: its
+    /// atoms have their own.
+    var sourceRange: Range<Int>?
     
 }
 
@@ -432,8 +435,8 @@ class MTRadicalDisplay : MTDisplay {
         get { super.textColor }
     }
     
-    private var _radicalGlyph:MTDisplay?
-    private var _radicalShift:CGFloat=0
+    fileprivate(set) var _radicalGlyph:MTDisplay?
+    fileprivate(set) var _radicalShift:CGFloat=0
     
     var topKern:CGFloat=0
     var lineThickness:CGFloat=0

@@ -80,6 +80,9 @@ public struct MTMathListBuilder {
     
     var hasCharacters: Bool { currentCharIndex < string.endIndex }
     
+    /// The UTF-8 offset of the next character.
+    var offset: Int { string.utf8.distance(from: string.startIndex, to: currentCharIndex) }
+    
     // gets the next character and increments the index
     mutating func getNextCharacter() -> Character {
         assert(self.hasCharacters, "Retrieving character at index \(self.currentCharIndex) beyond length \(self.string.count)")
@@ -145,7 +148,9 @@ public struct MTMathListBuilder {
     init(string: String) {
         self.error = nil
         self.string = string
-        self.currentCharIndex = string.startIndex
+        // `offset` is then a subtraction, whatever the caller's string is stored as.
+        self.string.makeContiguousUTF8()
+        self.currentCharIndex = self.string.startIndex
         self.currentFontStyle = .defaultStyle
         self.spacesAllowed = false
     }
@@ -199,6 +204,7 @@ public struct MTMathListBuilder {
             if error != nil { return nil } // If there is an error thus far then bail out.
             
             var atom: MTMathAtom? = nil
+            let start = self.offset
             let char = self.getNextCharacter()
             
             if oneCharOnly {
@@ -314,6 +320,7 @@ public struct MTMathListBuilder {
             
             assert(atom != nil, "Atom shouldn't be nil")
             atom?.fontStyle = currentFontStyle
+            atom?.sourceRange = start..<self.offset
             list.add(atom)
             prevAtom = atom
             
